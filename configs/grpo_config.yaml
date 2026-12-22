@@ -1,0 +1,33 @@
+# ==============================================================================
+# Stage 2: Verification-Aligned RL (GRPO / Dr.GRPO / GSPO) Configuration
+# ==============================================================================
+
+model:
+  sft_checkpoint: "checkpoints/sft_final"
+  torch_dtype: "bfloat16"
+  quantization: "4bit-nf4"
+
+rl_optimizer:
+  type: "Dr.GRPO"             # Options: "GRPO", "Dr.GRPO", "GSPO"
+  dr_grpo_leave_one_out: true # Prevents extreme gradient divergence spikes
+  steps: 600
+  learning_rate: 1.0e-6
+  lr_scheduler: "cosine"
+  group_size: 8               # G = 8 rollout completions per question
+  sampling_temperature: 0.92
+  max_completion_length: 512
+  gradient_accumulation_steps: 8
+  clip_epsilon: 0.20
+  kl_beta: 0.02               # Reference policy KL penalty coefficient
+  max_grad_norm: 1.0
+
+# Multi-Objective Reward Decomposition (Eq. 9-12)
+rewards:
+  weights:
+    lambda_format: 0.10       # R_format: Structural tag and JSON compliance
+    lambda_faith: 0.25        # R_faith: RadLex & visual grounding fidelity
+    lambda_causal: 0.35       # R_causal: (Necessity + Sufficiency) / 20
+    lambda_quality: 0.30      # R_quality: (Concept Coverage + Clinical Quality) / 20
+
+  judge_model: "Qwen/Qwen3-VL-235B-A22B-Instruct" # via DeepInfra API
+  judge_temperature: 0.1

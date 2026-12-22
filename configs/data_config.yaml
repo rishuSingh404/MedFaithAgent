@@ -1,0 +1,41 @@
+# ==============================================================================
+# MedFaith-Bench & Dataset Split Configurations
+# ==============================================================================
+
+datasets:
+  medfaith_bench:
+    hf_path: "rishuKumar404/MedFaith-Bench"
+    source_dataset: "flaviagiammarino/vqa-rad"
+    total_samples: 2242
+    splits:
+      train: 1791        # Partitioned 60/40 into SFT (1075) and GRPO (716)
+      sft: 1075          # 60% partition for Stage 1 Supervised Fine-Tuning
+      grpo: 716          # 40% partition for Stage 2 Reinforcement Learning
+      test: 451          # Official held-out test set
+    modalities:
+      - "CT"
+      - "MRI"
+      - "X-ray"
+    anatomies:
+      - "Head / Brain"
+      - "Chest"
+      - "Abdomen"
+      - "Pelvis"
+      - "Musculoskeletal"
+
+  slake:
+    hf_path: "BoLiu/SLAKE"
+    test_samples: 1061
+    transfer_type: "Zero-shot out-of-domain transfer (English test split)"
+
+  path_vqa:
+    hf_path: "flaviagiammarino/path-vqa"
+    test_samples: 3364
+    transfer_type: "Cross-modality pathology transfer (open-ended test split)"
+
+  pmc_vqa:
+    hf_path: "xmcmic/PMC-VQA"
+    test_samples: 2000
+    transfer_type: "Held-out biomedical benchmark (PMC-VQA-test-clean)"
+
+split_file: "configs/split_indices.json"

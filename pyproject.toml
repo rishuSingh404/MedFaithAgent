@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medfaith"
+version = "1.0.0"
+description = "MedFaithAgent: Causally Faithful Medical VLM Explanations via Verification & Distillation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "MedFaithAgent Authors" }
+]
+keywords = [
+    "medical-vlm",
+    "multimodal-ai",
+    "causal-faithfulness",
+    "explainable-ai",
+    "reinforcement-learning",
+    "grpo",
+    "dr-grpo"
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Medical Science Apps."
+]
+dependencies = [
+    "torch>=2.1.0",
+    "torchvision>=0.16.0",
+    "transformers>=4.45.0",
+    "accelerate>=0.28.0",
+    "peft>=0.10.0",
+    "trl>=0.8.0",
+    "bitsandbytes>=0.43.0",
+    "datasets>=2.18.0",
+    "pillow>=10.0.0",
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "openai>=1.20.0",
+    "anthropic>=0.20.0",
+    "pydantic>=2.5.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66.0",
+    "wandb>=0.16.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "black>=24.0.0",
+    "flake8>=7.0.0",
+    "isort>=5.13.0"
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["medfaith*"]

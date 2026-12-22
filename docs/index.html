@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MedFaithAgent: Causally Faithful Medical VLM Explanations via Verification and Distillation</title>
+  <meta name="keywords" content="MedFaithAgent, MedFaith-Bench, medical VLM, visual question answering, causal faithfulness, ECUT, GCFS, GRPO, distillation, VQA-RAD, SLAKE, PathVQA, PMC-VQA">
+  <meta name="description" content="MedFaithAgent is an agentic framework that makes causal faithfulness a trainable property of deployable medical VLMs via counterfactual verification (ECUT & GCFS) and distillation (SFT + GRPO).">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Akash Ghosh, Rishu Kumar Singh, Jinghui Zhang, Lang Gao, Dr Priti Singh, Suvrankar Datta, Chirag Agarwal, Sriparna Saha, Xiuying Chen">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="./static/js/bulma-carousel.min.js"></script>
+  <script src="./static/js/bulma-slider.min.js"></script>
+  <script src="./static/js/index.js"></script>
+
+  <style>
+    :root {
+      --primary: #145374;
+      --primary-mid: #1d6f8a;
+      --primary-light: #e8f4f8;
+      --primary-strong: #d2e8f7;
+      --primary-border: #b3d7e4;
+    }
+
+    /* ── Navbar ── */
+    .sticky-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #e8e8e8;
+      padding: 0.65rem 0;
+    }
+    .sticky-nav .nav-inner {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+    .sticky-nav a {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #444;
+      text-decoration: none;
+      padding: 0.25rem 0.1rem;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .sticky-nav a:hover { color: var(--primary); border-color: var(--primary); }
+
+    /* ── Stats strip ── */
+    .stats-strip {
+      background: linear-gradient(135deg, #0f3d56 0%, #145374 50%, #1d7a8c 100%);
+      padding: 2.1rem 1rem;
+    }
+    .stat-item { text-align: center; color: #fff; }
+    .stat-number {
+      font-size: 2.45rem;
+      font-weight: 800;
+      line-height: 1;
+      font-family: 'Google Sans', sans-serif;
+    }
+    .stat-label {
+      font-size: 0.82rem;
+      opacity: 0.9;
+      margin-top: 0.35rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Section styles ── */
+    .section-divider {
+      border: none;
+      border-top: 1px solid #e8e8e8;
+      margin: 0 0 2rem 0;
+    }
+    .figure-caption {
+      font-size: 0.93rem;
+      color: #555;
+      margin-top: 0.75rem;
+      text-align: center;
+    }
+    .table-caption {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+      color: #333;
+    }
+    table th, table td { vertical-align: middle !important; }
+
+    /* ── Framework cards ── */
+    .framework-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e0e0e0;
+      padding: 1.5rem;
+      height: 100%;
+      transition: box-shadow 0.25s, transform 0.25s;
+    }
+    .framework-card:hover {
+      box-shadow: 0 8px 28px rgba(0,0,0,0.09);
+      transform: translateY(-3px);
+    }
+    .framework-card .card-icon {
+      font-size: 1.9rem;
+      margin-bottom: 0.65rem;
+    }
+    .framework-card h4 {
+      font-weight: 700;
+      font-size: 1.05rem;
+      margin-bottom: 0.5rem;
+      color: var(--primary);
+    }
+    .framework-card p, .framework-card li {
+      font-size: 0.92rem;
+      color: #444;
+      line-height: 1.6;
+    }
+
+    /* ── Tabs ── */
+    .result-tabs { border-bottom: 2px solid #ddd; margin-bottom: 1.5rem; }
+    .result-tabs .tab-btn {
+      background: none;
+      border: none;
+      padding: 0.6rem 1.3rem;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #666;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .result-tabs .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .result-tabs .tab-btn:hover { color: var(--primary-mid); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Scroll reveal ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ── Badges & Callouts ── */
+    .concept-tag {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      border-radius: 4px;
+      padding: 0.1em 0.5em;
+      font-size: 0.82rem;
+      font-family: monospace;
+      margin: 2px;
+    }
+    .highlight-box {
+      background: var(--primary-light);
+      border-left: 4px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.93rem;
+      color: #243440;
+    }
+    .code-snippet {
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      font-size: 0.86rem;
+      overflow-x: auto;
+    }
+    .copy-btn {
+      float: right;
+      font-size: 0.78rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #f1f5f9; }
+    .ours-row { background-color: #e8f4fc; }
+    .ours-row-strong { background-color: #d2e8f7; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<!-- ===================== HERO ===================== -->
+<section class="hero">
+  <div class="hero-body" style="padding-bottom:1.5rem;">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+
+          <h1 class="title is-1 publication-title">
+            <em>MedFaithAgent</em>: Causally Faithful Medical VLM Explanations via Verification and Distillation
+          </h1>
+
+          <div class="is-size-5 publication-authors" style="margin-top:1rem;line-height:1.8;">
+            <span class="author-block"><a href="https://scholar.google.com/citations?user=NWc6Pw8AAAAJ&hl=en">Akash Ghosh</a><sup>1</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://scholar.google.com/citations?user=sIy2A7oAAAAJ&hl=en">Rishu Kumar Singh</a><sup>1</sup>,&nbsp;</span>
+            <span class="author-block">Jinghui Zhang<sup>2</sup>,&nbsp;</span>
+            <span class="author-block">Lang Gao<sup>2</sup>,&nbsp;</span>
+            <span class="author-block">Dr Priti Singh<sup>1</sup>,&nbsp;</span>
+            <span class="author-block">Suvrankar Datta<sup>3</sup>,&nbsp;</span>
+            <span class="author-block">Chirag Agarwal<sup>4</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://scholar.google.co.in/citations?user=Fj7jA_AAAAAJ&hl=en">Sriparna Saha</a><sup>1</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://scholar.google.com/citations?user=COUnAF4AAAAJ&hl=zh-CN">Xiuying Chen</a><sup>2</sup></span>
+          </div>
+
+          <div class="is-size-6 publication-authors" style="margin-top:0.5rem;line-height:1.7;">
+            <span class="author-block"><sup>1</sup>Indian Institute of Technology Patna</span> &emsp;
+            <span class="author-block"><sup>2</sup>Mohamed bin Zayed University of Artificial Intelligence</span><br>
+            <span class="author-block"><sup>3</sup>Ashoka University</span> &emsp;
+            <span class="author-block"><sup>4</sup>University of Virginia, Charlottesville</span>
+          </div>
+
+          <div class="column has-text-centered" style="margin-top:1rem;">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span><span>arXiv (Preprint)</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://github.com/rishuSingh404/MedFaithAgent" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://huggingface.co/datasets/rishuKumar404/MedFaith-Bench" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">&#129303;</span><span>MedFaith-Bench</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#BibTeX" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-quote-right"></i></span><span>Cite</span>
+                </a>
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== STICKY NAV ===================== -->
+<nav class="sticky-nav">
+  <div class="nav-inner">
+    <a href="#abstract">Abstract</a>
+    <a href="#framework">Framework</a>
+    <a href="#benchmark">MedFaith-Bench</a>
+    <a href="#results">Results</a>
+    <a href="#qualitative">Qualitative</a>
+    <a href="#BibTeX">BibTeX</a>
+  </div>
+</nav>
+
+
+<!-- ===================== ARCHITECTURE TEASER ===================== -->
+<section class="section" style="padding-top:1.75rem;padding-bottom:1.25rem;">
+  <div class="container is-max-desktop reveal">
+    <figure class="image" style="margin:0 auto;">
+      <img src="./static/images/overview.png" alt="MedFaithAgent Framework Overview"
+           style="width:100%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+    </figure>
+    <p class="figure-caption">
+      <strong>Figure 1.</strong> Overview of the <em>MedFaithAgent</em> verification-and-distillation pipeline.
+      Candidate clinical findings are proposed, spatially grounded (GroundingDINO + MedSAM + EVA-CLIP), filtered via
+      equal-area counterfactual necessity testing (<strong>ECUT</strong>) and multi-gate Actor–Critic verification (<strong>GCFS</strong>),
+      checked for joint sufficiency, and distilled into a deployable single-pass medical VLM student via SFT and verification-aligned GRPO.
+    </p>
+  </div>
+</section>
+
+
+<!-- ===================== ABSTRACT ===================== -->
+<section class="section" id="abstract" style="padding-top:1rem;">
+  <div class="container is-max-desktop">
+    <hr class="section-divider">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths reveal">
+        <h2 class="title is-3 has-text-centered">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Vision-language models (VLMs) can explain their answers to clinical questions, yet these explanations need
+            not reflect the visual evidence driving their predictions. Prompting methods such as chain-of-thought
+            generate structured reasoning without guaranteeing its faithfulness, while causal attribution methods verify
+            faithfulness only post hoc, at high per-example cost, and without teaching models to generate faithful
+            explanations.
+          </p>
+          <p>
+            To address this gap, we introduce <strong>MedFaithAgent</strong>, an agentic framework that makes causal
+            faithfulness a trainable property of deployable VLMs. It identifies clinical concepts that are causally
+            necessary, jointly sufficient, and visually grounded, using a counterfactual test calibrated against random
+            equal-area removals and an actor–critic loop that repairs failing concepts. These verified explanations are
+            distilled into a student model via supervised fine-tuning and verification-aligned reinforcement learning,
+            enabling faithful explanations in a single forward pass.
+          </p>
+          <p>
+            Since most existing medical VQA benchmarks evaluate only answer correctness, we introduce
+            <strong>MedFaith-Bench</strong>, a clinically verified radiology benchmark spanning CT, MRI, and X-ray,
+            annotated with causally verified concepts and grounded reasoning. Averaged over VQA-RAD, SLAKE, and PathVQA,
+            the distilled student outperforms six prompting baselines, improving Faithfulness by <strong>25%</strong>
+            and Causal Necessity by <strong>50%</strong> (relative) over chain-of-thought, and by <strong>9.5%</strong>
+            and <strong>19%</strong> over the strongest baseline, FaithAct. The gains also hold on the held-out
+            PMC-VQA benchmark. These results show that causal faithfulness can be verified, distilled, and amortized
+            into deployable medical VLMs.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== STATS STRIP ===================== -->
+<section class="stats-strip" id="stats">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column stat-item reveal">
+        <div class="stat-number" data-target="2242">2,242</div>
+        <div class="stat-label">MedFaith-Bench Samples</div>
+      </div>
+      <div class="column stat-item reveal">
+        <div class="stat-number" data-target="13062">13,062</div>
+        <div class="stat-label">Concept Mentions</div>
+      </div>
+      <div class="column stat-item reveal">
+        <div class="stat-number" data-target="162">162</div>
+        <div class="stat-label">Clinical Findings</div>
+      </div>
+      <div class="column stat-item reveal">
+        <div class="stat-number" data-prefix="+" data-suffix="%" data-target="25">+25%</div>
+        <div class="stat-label">Faithfulness vs. CoT</div>
+      </div>
+      <div class="column stat-item reveal">
+        <div class="stat-number" data-prefix="+" data-suffix="%" data-target="50">+50%</div>
+        <div class="stat-label">Necessity vs. CoT</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== FRAMEWORK ===================== -->
+<section class="section" id="framework" style="padding-top:2.25rem;">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">How MedFaithAgent Works</h2>
+    <div class="columns is-centered" style="margin-bottom:1.5rem;">
+      <div class="column is-four-fifths">
+        <p class="has-text-centered has-text-grey" style="font-size:0.97rem;">
+          MedFaithAgent decouples offline counterfactual visual verification from single-pass deployment across four coupled stages.
+        </p>
+      </div>
+    </div>
+
+    <div class="columns is-multiline">
+
+      <div class="column is-half">
+        <div class="framework-card reveal">
+          <div class="card-icon">&#128269;</div>
+          <h4>① Concept Proposal &amp; Spatial Grounding</h4>
+          <p>Given a medical scan and clinical question, the Actor VLM proposes 10–15 candidate findings with approximate regions, refined by:</p>
+          <ul style="margin-top:0.5rem;">
+            <li><strong>GroundingDINO</strong> — open-vocabulary bounding-box localization of candidate findings.</li>
+            <li><strong>MedSAM</strong> — pixel-accurate anatomical and pathological segmentation masks.</li>
+            <li><strong>EVA-CLIP</strong> — region–text similarity scoring to filter ungrounded proposals.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="column is-half">
+        <div class="framework-card reveal">
+          <div class="card-icon">&#129514;</div>
+          <h4>② ECUT — Counterfactual Necessity Screening</h4>
+          <p>
+            Each grounded region is removed via LaMa inpainting and tested against a frozen verifier <em>f</em><sub>&phi;</sub>
+            compared against <em>K</em> = 10 equal-area random removals from the same scan:
+          </p>
+          <div class="highlight-box" style="margin-top:0.75rem;margin-bottom:0.5rem;font-family:monospace;font-size:0.86rem;">
+            p<sub>i</sub> = (1 + &Sigma;<sub>k=1..K</sub> 1[|&Delta;<sub>i</sub><sup>(k)</sup>| &ge; |&Delta;<sub>i</sub>|]) / (K + 1) &lt; 0.1
+          </div>
+          <p>Only concepts whose removal shifts verifier confidence more strongly than all random baselines survive.</p>
+        </div>
+      </div>
+
+      <div class="column is-half">
+        <div class="framework-card reveal">
+          <div class="card-icon">&#9989;</div>
+          <h4>③ GCFS Verification, Repair &amp; Sufficiency</h4>
+          <p>ECUT survivors are scored across three multiplicative gates with targeted Actor–Critic repair (&le;3 rounds):</p>
+          <ul style="margin-top:0.5rem;">
+            <li><strong>Grounding (G = 1)</strong> — region–concept alignment; failure triggers re-grounding.</li>
+            <li><strong>Robustness (E &ge; 0.5)</strong> — stability across 8 affine spatial jitters; failure refines the box/mask.</li>
+            <li><strong>Causal Relevance (C &ge; 0.05)</strong> — normalized confidence drop; failure replaces the concept.</li>
+          </ul>
+          <p style="margin-top:0.5rem;">A <strong>Joint Sufficiency</strong> test then verifies the retained concept set on a mean-filled evidence image.</p>
+        </div>
+      </div>
+
+      <div class="column is-half">
+        <div class="framework-card reveal">
+          <div class="card-icon">&#127891;</div>
+          <h4>④ Distillation into a Single-Pass Student</h4>
+          <p>Verified explanations are amortized into compact 4-bit LoRA VLM students (Qwen2.5-VL-7B, InternVL3-8B, Qwen3-VL-8B, Qwen3.5-9B):</p>
+          <ul style="margin-top:0.5rem;">
+            <li><strong>Stage 1 — SFT (1,075 samples):</strong> LoRA supervised fine-tuning (r = &alpha; = 32, 2 epochs, lr = 2&times;10<sup>&minus;4</sup>).</li>
+            <li><strong>Stage 2 — GRPO (716 samples):</strong> 600 steps (G = 8, &epsilon; = 0.2, &beta; = 0.02) optimizing
+              <span class="concept-tag">0.10 R_format</span>
+              <span class="concept-tag">0.25 R_faith</span>
+              <span class="concept-tag">0.35 R_causal</span>
+              <span class="concept-tag">0.30 R_quality</span>.
+            </li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Paradigm comparison figure -->
+    <div class="columns is-centered reveal" style="margin-top:1.75rem;">
+      <div class="column is-half">
+        <figure class="image" style="margin:0 auto;">
+          <img src="./static/images/hero.png" alt="Explanation Paradigm Comparison"
+               style="width:100%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+        </figure>
+        <p class="figure-caption">
+          <strong>Figure 2.</strong> Paradigm comparison on an abdominal CT scan: zero-shot VLM, standard SFT,
+          prompting audit (FaithAct), and <em>MedFaithAgent</em> with counterfactual testing and GCFS gates.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== MEDFAITH-BENCH ===================== -->
+<section class="section" id="benchmark" style="padding-top:1rem;">
+  <div class="container is-max-desktop">
+    <hr class="section-divider">
+    <h2 class="title is-3 has-text-centered">MedFaith-Bench Dataset</h2>
+
+    <div class="has-text-centered reveal" style="margin-bottom:1.25rem;">
+      <span class="tag is-medium" style="background:#e8f4f8;color:#145374;border:1px solid #b3d7e4;margin:3px;">CT</span>
+      <span class="tag is-medium" style="background:#e8f4f8;color:#145374;border:1px solid #b3d7e4;margin:3px;">MRI</span>
+      <span class="tag is-medium" style="background:#e8f4f8;color:#145374;border:1px solid #b3d7e4;margin:3px;">Chest X-ray</span>
+      <span class="tag is-medium" style="background:#e8f4f8;color:#145374;border:1px solid #b3d7e4;margin:3px;">162 Findings</span>
+      <span class="tag is-medium" style="background:#e8f4f8;color:#145374;border:1px solid #b3d7e4;margin:3px;">VQA-RAD + SLAKE / PathVQA / PMC-VQA Transfer</span>
+    </div>
+
+    <div class="columns is-centered">
+      <div class="column is-four-fifths reveal">
+        <div class="content has-text-justified">
+          <p>
+            <strong>MedFaith-Bench</strong> (<a href="https://huggingface.co/datasets/rishuKumar404/MedFaith-Bench"><code>rishuKumar404/MedFaith-Bench</code></a>)
+            is constructed from VQA-RAD across CT, MRI, and X-ray scans with <strong>2,242</strong> samples
+            (1,791 train / 451 test), <strong>13,062</strong> concept mentions across <strong>162</strong> findings
+            (mean 5.83 per sample), and structured clinical reasoning traces. Zero-shot transfer is evaluated on
+            SLAKE (1,061 English test), PathVQA (3,364 open-ended test), and held-out PMC-VQA-test-clean (2,000 samples).
+          </p>
+        </div>
+
+        <p class="table-caption">Table 1. Summary statistics of <em>MedFaith-Bench</em> (<code>rishuKumar404/MedFaith-Bench</code>).</p>
+        <div style="overflow-x:auto;">
+          <table class="table is-bordered is-hoverable is-fullwidth" style="font-size:0.88rem;">
+            <thead>
+              <tr style="background:#f5f7fa;">
+                <th>Property</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Total Samples</strong></td><td>2,242 (Train: 1,791 · Test: 451)</td></tr>
+              <tr><td><strong>Training Partition (60 / 40)</strong></td><td>1,075 SFT · 716 GRPO</td></tr>
+              <tr><td><strong>Imaging Modalities</strong></td><td>CT, MRI, X-ray (Head/Brain, Chest, Abdomen, Pelvis, MSK)</td></tr>
+              <tr><td><strong>Unique Clinical Findings</strong></td><td>162</td></tr>
+              <tr><td><strong>Total Concept Mentions</strong></td><td>13,062 (mean 5.83 / sample · 6: 84%, 5: 15%, 4: 1%)</td></tr>
+              <tr><td><strong>Question Types</strong></td><td>53.0% Closed (Yes/No) · 47.0% Open-Ended</td></tr>
+              <tr><td><strong>Test Split Clinician Audit</strong></td><td>451 reviewed · 325 (72.1%) confirmed · 126 (27.9%) refined</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre class="code-snippet" style="margin-top:1.25rem;"><code>from datasets import load_dataset
+
+dataset = load_dataset("rishuKumar404/MedFaith-Bench")
+print(dataset)  # DatasetDict({train: 1791, test: 451})</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== EXPERIMENTAL RESULTS ===================== -->
+<section class="section" id="results" style="padding-top:1rem;">
+  <div class="container is-max-desktop">
+    <hr class="section-divider">
+    <h2 class="title is-3 has-text-centered">Experimental Results</h2>
+
+    <div class="columns is-centered" style="margin-bottom:1rem;">
+      <div class="column is-four-fifths reveal">
+        <div class="content has-text-justified">
+          <p>
+            We evaluate <strong>MedFaithAgent</strong> against six prompting paradigms across five metrics:
+            <strong>Accuracy (Acc)</strong>, <strong>Semantic Matching (SM)</strong>,
+            <strong>Visual Sufficiency (Suff)</strong>, <strong>Causal Necessity (Nec)</strong>, and
+            <strong>Perceptual Faithfulness (Faith)</strong>. Best results per column are <strong>bold</strong>;
+            best prompting baselines are <u>underlined</u>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="reveal">
+      <div class="result-tabs">
+        <button class="tab-btn active" data-tab="tab-main">Main Results (Table 3)</button>
+        <button class="tab-btn" data-tab="tab-ood">OOD — PMC-VQA (Table 5)</button>
+        <button class="tab-btn" data-tab="tab-rewards">Reward Ablation (Table 4)</button>
+        <button class="tab-btn" data-tab="tab-curation">ECUT–GCFS Ablation (Table 6)</button>
+      </div>
+
+      <!-- Tab 1: Table 3 Main Results -->
+      <div class="tab-panel active" id="tab-main">
+        <p class="table-caption">Table 3. Macro-averaged performance across VQA-RAD, SLAKE, and PathVQA. MedFaithAgent rows are highlighted in blue.</p>
+        <div style="overflow-x:auto;">
+          <table class="table is-bordered is-hoverable is-fullwidth" style="font-size:0.86rem;text-align:center;">
+            <thead>
+              <tr style="background:#f5f7fa;">
+                <th style="text-align:left;min-width:250px;">Method</th>
+                <th>Acc (&uarr;)</th>
+                <th>SM (&uarr;)</th>
+                <th>Suff (&uarr;)</th>
+                <th>Nec (&uarr;)</th>
+                <th>Faith (&uarr;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:#f4f4f4;"><td colspan="6" style="text-align:left;font-style:italic;">Prompting-based methods (Qwen2.5-VL-32B)</td></tr>
+              <tr><td style="text-align:left;">Zero Shot Prompting</td><td>0.636</td><td>0.130</td><td>0.501</td><td>0.296</td><td>0.456</td></tr>
+              <tr><td style="text-align:left;">CoT (Wei et al.)</td><td>0.666</td><td>0.226</td><td>0.645</td><td>0.409</td><td>0.678</td></tr>
+              <tr><td style="text-align:left;">ReAct (Yao et al.)</td><td>0.657</td><td>0.206</td><td>0.638</td><td>0.413</td><td>0.667</td></tr>
+              <tr><td style="text-align:left;">VAT (Liu et al.)</td><td>0.679</td><td>0.364</td><td>0.691</td><td>0.459</td><td>0.716</td></tr>
+              <tr><td style="text-align:left;">ToT (Yao et al.)</td><td>0.690</td><td>0.478</td><td>0.751</td><td>0.494</td><td>0.745</td></tr>
+              <tr><td style="text-align:left;">FaithAct (Li et al.)</td><td><u>0.703</u></td><td><u>0.536</u></td><td><u>0.772</u></td><td><u>0.515</u></td><td><u>0.775</u></td></tr>
+              <tr class="ours-row"><td style="text-align:left;"><strong>MedFaithAgent (Qwen2.5-VL SFT)</strong></td><td>0.709</td><td>0.516</td><td>0.809</td><td>0.553</td><td>0.811</td></tr>
+              <tr class="ours-row"><td style="text-align:left;"><strong>MedFaithAgent (InternVL3 SFT)</strong></td><td>0.727</td><td>0.535</td><td>0.819</td><td>0.568</td><td>0.818</td></tr>
+              <tr class="ours-row"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3-VL SFT)</strong></td><td>0.739</td><td>0.554</td><td>0.828</td><td>0.581</td><td>0.826</td></tr>
+              <tr class="ours-row"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3.5-9B SFT)</strong></td><td>0.755</td><td>0.572</td><td>0.831</td><td>0.596</td><td>0.832</td></tr>
+              <tr class="ours-row-strong"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3-VL, GRPO)</strong></td><td>0.756</td><td>0.577</td><td>0.845</td><td>0.595</td><td>0.839</td></tr>
+              <tr class="ours-row-strong"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3.5-9B, GRPO)</strong></td><td><strong>0.764</strong></td><td><strong>0.595</strong></td><td><strong>0.853</strong></td><td><strong>0.612</strong></td><td><strong>0.849</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Table 5 OOD PMC-VQA -->
+      <div class="tab-panel" id="tab-ood">
+        <p class="table-caption">Table 5. Out-of-distribution evaluation on held-out <em>PMC-VQA-test-clean</em> (N = 2,000).</p>
+        <div style="overflow-x:auto;">
+          <table class="table is-bordered is-hoverable is-fullwidth" style="font-size:0.86rem;text-align:center;">
+            <thead>
+              <tr style="background:#f5f7fa;">
+                <th style="text-align:left;min-width:250px;">Method</th>
+                <th>Acc (&uarr;)</th>
+                <th>SM (&uarr;)</th>
+                <th>Suff (&uarr;)</th>
+                <th>Nec (&uarr;)</th>
+                <th>Faith (&uarr;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td style="text-align:left;">Vanilla</td><td>0.549</td><td>0.118</td><td>0.468</td><td>0.264</td><td>0.415</td></tr>
+              <tr><td style="text-align:left;">FaithAct</td><td><u>0.597</u></td><td><u>0.462</u></td><td><u>0.718</u></td><td><u>0.448</u></td><td><u>0.726</u></td></tr>
+              <tr class="ours-row"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3.5-9B, SFT)</strong></td><td>0.636</td><td>0.495</td><td>0.764</td><td>0.486</td><td>0.758</td></tr>
+              <tr class="ours-row-strong"><td style="text-align:left;"><strong>MedFaithAgent (Qwen3.5-9B, GRPO)</strong></td><td><strong>0.655</strong></td><td><strong>0.542</strong></td><td><strong>0.824</strong></td><td><strong>0.548</strong></td><td><strong>0.835</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="highlight-box" style="margin-top:1rem;">
+          On held-out PMC-VQA, SFT surpasses FaithAct by +3.9 Acc, +3.3 SM, +4.6 Suff, +3.8 Nec, and +3.2 Faith points, while GRPO adds a further +1.9, +4.7, +6.0, +6.2, and +7.7 points respectively.
+        </div>
+      </div>
+
+      <!-- Tab 3: Table 4 Reward Ablation -->
+      <div class="tab-panel" id="tab-rewards">
+        <p class="table-caption">Table 4. Reward ablation using the Qwen3.5-9B backbone (macro-averaged across VQA-RAD, SLAKE, and PathVQA).</p>
+        <div style="overflow-x:auto;">
+          <table class="table is-bordered is-hoverable is-fullwidth" style="font-size:0.86rem;text-align:center;">
+            <thead>
+              <tr style="background:#f5f7fa;">
+                <th style="text-align:left;min-width:220px;">Reward Setting</th>
+                <th>Acc (&uarr;)</th>
+                <th>SM (&uarr;)</th>
+                <th>Suff (&uarr;)</th>
+                <th>Nec (&uarr;)</th>
+                <th>Faith (&uarr;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td style="text-align:left;">Baseline (SFT)</td><td>0.755</td><td>0.572</td><td>0.831</td><td>0.596</td><td>0.832</td></tr>
+              <tr><td style="text-align:left;">Format only</td><td>0.757</td><td>0.574</td><td>0.831</td><td>0.597</td><td>0.832</td></tr>
+              <tr><td style="text-align:left;">Quality only</td><td>0.759</td><td>0.577</td><td>0.833</td><td>0.599</td><td>0.836</td></tr>
+              <tr><td style="text-align:left;">Faithfulness only</td><td>0.761</td><td>0.582</td><td>0.836</td><td>0.601</td><td>0.843</td></tr>
+              <tr><td style="text-align:left;">Causal only</td><td>0.762</td><td>0.587</td><td>0.848</td><td>0.607</td><td>0.838</td></tr>
+              <tr class="ours-row-strong"><td style="text-align:left;"><strong>MedFaithAgent (Full Multi-Objective)</strong></td><td><strong>0.764</strong></td><td><strong>0.595</strong></td><td><strong>0.853</strong></td><td><strong>0.612</strong></td><td><strong>0.849</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 4: Table 6 ECUT-GCFS Ablation -->
+      <div class="tab-panel" id="tab-curation">
+        <p class="table-caption">Table 6. Ablation of ECUT–GCFS data curation on the Qwen3.5-9B SFT+GRPO pipeline (macro-averaged across VQA-RAD, SLAKE, and PathVQA).</p>
+        <div style="overflow-x:auto;">
+          <table class="table is-bordered is-hoverable is-fullwidth" style="font-size:0.86rem;text-align:center;">
+            <thead>
+              <tr style="background:#f5f7fa;">
+                <th style="text-align:left;min-width:220px;">Curation Setup</th>
+                <th>Acc (&uarr;)</th>
+                <th>SM (&uarr;)</th>
+                <th>Suff (&uarr;)</th>
+                <th>Nec (&uarr;)</th>
+                <th>Faith (&uarr;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td style="text-align:left;">No Filtration</td><td>0.740</td><td>0.545</td><td>0.811</td><td>0.565</td><td>0.812</td></tr>
+              <tr><td style="text-align:left;">ECUT Only</td><td>0.747</td><td>0.559</td><td>0.823</td><td>0.580</td><td>0.823</td></tr>
+              <tr><td style="text-align:left;">GCFS Only</td><td>0.751</td><td>0.564</td><td>0.826</td><td>0.587</td><td>0.827</td></tr>
+              <tr class="ours-row-strong"><td style="text-align:left;"><strong>MedFaithAgent (ECUT + GCFS)</strong></td><td><strong>0.764</strong></td><td><strong>0.595</strong></td><td><strong>0.853</strong></td><td><strong>0.612</strong></td><td><strong>0.849</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== QUALITATIVE WALKTHROUGH ===================== -->
+<section class="section" id="qualitative" style="padding-top:1rem;">
+  <div class="container is-max-desktop">
+    <hr class="section-divider">
+    <h2 class="title is-3 has-text-centered">Qualitative Walkthrough</h2>
+    <div class="columns is-centered reveal">
+      <div class="column">
+        <figure class="image" style="margin:0 auto;">
+          <img src="./static/images/qualitative.png" alt="Qualitative Walkthrough of ECUT-GCFS Verification"
+               style="width:100%;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+        </figure>
+        <p class="figure-caption">
+          <strong>Figure 3.</strong> Illustrative walkthrough of ECUT–GCFS verification on an axial abdominal CT.
+          ECUT removes causally irrelevant anatomy (left kidney, liver, spine) while GCFS verifies grounding,
+          spatial robustness, and causal relevance of the surviving concepts (<em>hypodense lesion</em>, <em>spleen</em>),
+          which the distilled student reproduces in a single forward pass.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===================== BIBTEX ===================== -->
+<section class="section" id="BibTeX" style="padding-top:1rem;">
+  <div class="container is-max-desktop content">
+    <hr class="section-divider">
+    <h2 class="title">BibTeX <button class="copy-btn" onclick="copyBibtex()">Copy</button></h2>
+    <pre><code id="bibtex-code">@misc{ghosh2026medfaithagent,
+  title={MedFaithAgent: Causally Faithful Medical VLM Explanations via Verification and Distillation},
+  author={Akash Ghosh and Rishu Kumar Singh and Jinghui Zhang and Lang Gao and Priti Singh and Suvrankar Datta and Chirag Agarwal and Sriparna Saha and Xiuying Chen},
+  year={2026},
+  eprint={26XX.XXXXX},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV}
+}</code></pre>
+  </div>
+</section>
+
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <a class="icon-link" href="https://github.com/rishuSingh404/MedFaithAgent" title="GitHub Repository">
+        <i class="fab fa-github"></i>
+      </a>
+      <a class="icon-link" href="https://huggingface.co/datasets/rishuKumar404/MedFaith-Bench" title="MedFaith-Bench on Hugging Face">
+        &#129303;
+      </a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered" style="font-size:0.88rem;">
+          <p>
+            <strong>Clinical Disclaimer:</strong> MedFaithAgent and MedFaith-Bench are research prototypes intended solely for academic investigation and are not validated or cleared for clinical diagnosis.
+          </p>
+          <p>
+            This website is licensed under a
+            <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+            Design adapted from <a href="https://akashghosh.github.io/Care-Pilot/">CarePilot</a> and <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+
+<script>
+  /* ── Tabs ── */
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  /* ── Scroll reveal ── */
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  /* ── Animated counters ── */
+  function animateCounter(el) {
+    const target = parseFloat(el.dataset.target || el.textContent);
+    const prefix = el.dataset.prefix || '';
+    const suffix = el.dataset.suffix || '';
+    const isFloat = !Number.isInteger(target);
+    const duration = 1200;
+    const start = performance.now();
+    (function step(now) {
+      const p = Math.min((now - start) / duration, 1);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const val = target * ease;
+      el.textContent = prefix + (isFloat ? val.toFixed(2) : Math.round(val).toLocaleString()) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    })(start);
+  }
+  const counterObs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        animateCounter(e.target);
+        counterObs.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.5 });
+  document.querySelectorAll('.stat-number').forEach(el => counterObs.observe(el));
+
+  /* ── Smooth scroll ── */
+  document.querySelectorAll('.sticky-nav a').forEach(a => {
+    a.addEventListener('click', e => {
+      const target = document.querySelector(a.getAttribute('href'));
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  /* ── Copy BibTeX ── */
+  function copyBibtex() {
+    const txt = document.getElementById('bibtex-code').innerText;
+    navigator.clipboard.writeText(txt).then(() => {
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+  }
+</script>
+
+</body>
+</html>

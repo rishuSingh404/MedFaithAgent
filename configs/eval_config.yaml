@@ -1,0 +1,20 @@
+# ==============================================================================
+# Evaluation Suite & LLM-as-a-Judge Configuration
+# ==============================================================================
+
+evaluation:
+  batch_size: 8
+  judge_model: "Qwen/Qwen3-VL-235B-A22B-Instruct"
+  
+metrics:
+  semantic_matching:
+    lenient_recall: true
+  sufficiency:
+    scale: [0.0, 1.0]
+  necessity:
+    scale: [0.0, 1.0]
+  faithfulness:
+    scale: [0.0, 1.0]
+    rubric_steps: [0.0, 0.3, 0.5, 0.7, 1.0]
+
+output_dir: "eval_results"
